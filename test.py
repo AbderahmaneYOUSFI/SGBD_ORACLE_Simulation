@@ -53,4 +53,29 @@ print("Record 106:", db.readRecord(105))
 
 # Show buffer status
 print("\nBuffer contains pages:", list(db.buffer.keys()))
+
+
+# Test ROLLBACK
+print("=== Test ROLLBACK ===")
+db= MiniSGBD("etudiants2.db")
+db.begin()
+db.insertRecord("Etudiant 200")
+db.insertRecord("Etudiant 201")
+db.rollback()
+print("Pages transactionnelles après rollback:", db.transactional_pages)
+
+# Test COMMIT
+print("\n=== Test COMMIT ===")
+db.begin()
+db.insertRecord("Etudiant 202")
+db.insertRecord("Etudiant 203")
+db.commit()
+print("Pages transactionnelles après commit:", db.transactional_pages)
+
+# Vérifier que 202 et 203 sont bien là
+try:
+    print("Record 202:", db.readRecord(0))
+    print("Record 203:", db.readRecord(1))
+except:
+    print("Records not found")
     

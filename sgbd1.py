@@ -5,6 +5,10 @@ class MiniSGBD:
         self.RECORD_SIZE = 100
         self.buffer={}
         self.dirty_pages = set()
+        self.transactional_pages = set()
+        self.in_transaction = False 
+        self.transaction_record_count = 0  # Compteur des enregistrements dans la transaction
+
         # Create empty file if it doesn't exist
         try:
             open(filename, 'x').close()
@@ -12,18 +16,30 @@ class MiniSGBD:
             pass  # File already exists
     
     def insertRecord(self, data):
-        # Convert to bytes and make it exactly 100 bytes
+
         data_bytes = data.encode('utf-8')
         
         if len(data_bytes) < 100:
-            data_bytes += b'\x00' * (100 - len(data_bytes))  # Add zeros
+            data_bytes += b'\x00' * (100 - len(data_bytes))
         else:
-            data_bytes = data_bytes[:100]  # Cut if too long
+            data_bytes = data_bytes[:100]
         
-        # Write to end of file
-        with open(self.filename, 'ab') as f:
-            f.write(data_bytes)
-    
+        if self.in_transaction:
+            # Utiliser le compteur en mémoire
+            record_count = self.transaction_record_count
+            page_id = record_count // 40
+            position_in_page = (record_count % 40) * 100
+            
+            page_data = self.FIX(page_id)
+            page_data[position_in_page:position_in_page + 100] = data_bytes
+            self.USE(page_id)
+            self.transactional_pages.add(page_id)
+            
+            self.transaction_record_count += 1  # Incrémenter
+        else:
+            with open(self.filename, 'ab') as f:
+                f.write(data_bytes)
+
     def readRecord(self, record_id):
         # Go to the right position and read 100 bytes
         position = record_id * 100
@@ -119,14 +135,43 @@ class MiniSGBD:
         page_data[position_in_page:position_in_page + 100] = data_bytes
         self.USE(page_id)
         self.FORCE(page_id)
-    
 
-
+    def begin(self):
+        if self.in_transaction:
+            self.commit()
         
+        # Initialiser le compteur avec la taille actuelle du fichier
+        with open(self.filename, 'rb') as f:
+            f.seek(0, 2)
+            file_size = f.tell()
+        self.transaction_record_count = file_size // 100
         
+        self.in_transaction = True
+        self.transactional_pages = set()
+        print("Transaction started")
 
-
+    def commit(self):
+        if not self.in_transaction:
+            return
         
+        for page_id in self.transactional_pages:
+            if page_id in self.dirty_pages:
+                self.FORCE(page_id)
+        
+        self.transactional_pages = set()
+        self.in_transaction = False
+        print("Transaction committed")
 
-
-
+    def rollback(self):
+        if not self.in_transaction:
+            return
+        
+        for page_id in self.transactional_pages:
+            if page_id in self.buffer:
+                del self.buffer[page_id]
+            if page_id in self.dirty_pages:
+                self.dirty_pages.remove(page_id)
+        
+        self.transactional_pages = set()
+        self.in_transaction = False
+        print("Transaction rolled back")
