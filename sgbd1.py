@@ -4,6 +4,7 @@ class MiniSGBD:
         self.PAGE_SIZE = 4096
         self.RECORD_SIZE = 100
         self.buffer={}
+        self.dirty_pages = set()
         # Create empty file if it doesn't exist
         try:
             open(filename, 'x').close()
@@ -55,18 +56,72 @@ class MiniSGBD:
                 f.seek(page_id * self.PAGE_SIZE)
                 data = f.read(self.PAGE_SIZE)
                 # Remplir avec des zéros si pas assez
-                #if len(data) < self.PAGE_SIZE:
-                    #data += b'\x00' * (self.PAGE_SIZE - len(data))
+                if len(data) < self.PAGE_SIZE:
+                    data += b'\x00' * (self.PAGE_SIZE - len(data))
                 self.buffer[page_id] = bytearray(data)
-        
+               
         return self.buffer[page_id]
-db = MiniSGBD("etudiants.db")
-page_data = db.FIX(0)
-print(page_data)
-print (len(page_data))
-print(page_data.decode('utf-8').rstrip('\x00'))
-
+    
+    def UNFIX(self, page_id):
+        print("UNFIX called for page:", page_id)
+        # compteur a suivre sen avancant
         
+    def USE(self, page_id):
+        # Mark the page as dirty (modified)
+        if page_id not in self.buffer:
+            return # Page not in buffer
+              
+        self.dirty_pages.add(page_id)
+
+    def FORCE(self, page_id):
+        # Write the page to disk if it exists in buffer
+        if page_id not in self.buffer:
+            return
+        
+        # Extend file if needed
+        with open(self.filename, 'rb') as f:
+            f.seek(0, 2)
+            current_size = f.tell()
+        
+        needed_size = (page_id + 1) * self.PAGE_SIZE
+        if current_size < needed_size:
+            with open(self.filename, 'ab') as f:
+                f.write(b'\x00' * (needed_size - current_size))
+        
+        # Write the page
+        with open(self.filename, 'r+b') as f:
+            f.seek(page_id * self.PAGE_SIZE)
+            f.write(self.buffer[page_id])
+        
+        # Remove from dirty pages
+    
+        self.dirty_pages.remove(page_id)
+
+    def insertRecordSync(self, data):
+        # Prepare data
+        data_bytes = data.encode('utf-8')
+        if len(data_bytes) < 100:
+            data_bytes += b'\x00' * (100 - len(data_bytes))
+        else:
+            data_bytes = data_bytes[:100]
+        
+        # Find position
+        with open(self.filename, 'rb') as f:
+            f.seek(0, 2)
+            file_size = f.tell()
+        
+        record_count = file_size // 100
+        page_id = record_count // 40
+        position_in_page = (record_count % 40) * 100
+        
+        # Use buffer
+        page_data = self.FIX(page_id)
+        page_data[position_in_page:position_in_page + 100] = data_bytes
+        self.USE(page_id)
+        self.FORCE(page_id)
+    
+
+
         
         
 
