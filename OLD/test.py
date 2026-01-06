@@ -1,4 +1,4 @@
-from sgbd1 import *
+from OLD.sgbd1 import *
 #ce fichier permet de tester les fonctionnalites du miniSGBD
 db = MiniSGBD("etudiants.db")
 
@@ -15,7 +15,6 @@ print("Page 1:", db.getPage(1))
 print("Page 2:", db.getPage(2))
 
 
-print("Page 5:", db.getPage(5))
 
 page_dataA = db.FIX(2)
 print (len(page_dataA))

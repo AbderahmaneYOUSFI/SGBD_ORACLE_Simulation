@@ -80,7 +80,7 @@ class MiniSGBD:
     
     def UNFIX(self, page_id):
         print("UNFIX called for page:", page_id)
-        # compteur a suivre sen avancant
+        # compteur a suivre sen avancant jcp quoi faire
         
     def USE(self, page_id):
         # Mark the page as dirty (modified)
@@ -96,7 +96,7 @@ class MiniSGBD:
         
         # Extend file if needed
         with open(self.filename, 'rb') as f:
-            f.seek(0, 2)
+            f.seek(0, 2) 
             current_size = f.tell()
         
         needed_size = (page_id + 1) * self.PAGE_SIZE
